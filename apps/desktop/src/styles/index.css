@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --nexus-bg: #09090b;
+    --nexus-surface: #18181b;
+    --nexus-border: #27272a;
+    --nexus-accent: #6366f1;
+  }
+
+  body {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+}

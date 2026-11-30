@@ -1,0 +1,12 @@
+{
+  "name": "nexus-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/desktop"
+  ],
+  "scripts": {
+    "dev:desktop": "npm --workspace=apps/desktop run tauri:dev",
+    "build:desktop": "npm --workspace=apps/desktop run tauri:build",
+    "test:desktop": "npm --workspace=apps/desktop run test"
+  }
+}
