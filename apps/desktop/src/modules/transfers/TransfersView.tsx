@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Upload, ArrowLeftRight, CheckCircle2, QrCode, X } from "lucide-react";
 import QRCode from "qrcode";
+import { api } from "@/lib/api";
 
 interface TransferJob {
   id: string;
@@ -14,13 +15,19 @@ interface TransferJob {
 export function TransfersView() {
   const [jobs, setJobs] = useState<TransferJob[]>([]);
   const [qrJob, setQrJob] = useState<TransferJob | null>(null);
+  const [lanIp, setLanIp] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    api.getLocalIp().then((ip) => setLanIp(ip));
+  }, []);
+
+  useEffect(() => {
     if (qrJob && canvasRef.current) {
-      QRCode.toCanvas(canvasRef.current, qrJob.shareUrl, { width: 220, margin: 2 }).catch(() => {});
+      const url = `http://${lanIp}:8765/share/${qrJob.id.slice(0, 8)}/${encodeURIComponent(qrJob.fileName)}`;
+      QRCode.toCanvas(canvasRef.current, url, { width: 220, margin: 2 }).catch(() => {});
     }
-  }, [qrJob]);
+  }, [qrJob, lanIp]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -40,18 +47,29 @@ export function TransfersView() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5 flex items-center justify-between">
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold text-zinc-100">LAN File Transfer</h2>
           <p className="text-xs text-zinc-400 mt-1">
             Queue files to send to your paired Android device or share via QR code over local Wi-Fi.
           </p>
         </div>
-        <label className="cursor-pointer px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white inline-flex items-center gap-2">
-          <Upload className="h-4 w-4" />
-          Select Files
-          <input type="file" multiple className="hidden" onChange={handleFileSelect} />
-        </label>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-zinc-400">PC LAN IP:</span>
+            <input
+              type="text"
+              value={lanIp}
+              onChange={(e) => setLanIp(e.target.value)}
+              className="w-32 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs text-zinc-100 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+          <label className="cursor-pointer px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white inline-flex items-center gap-2">
+            <Upload className="h-4 w-4" />
+            Select Files
+            <input type="file" multiple className="hidden" onChange={handleFileSelect} />
+          </label>
+        </div>
       </div>
 
       <div className="space-y-2">

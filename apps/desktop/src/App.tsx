@@ -8,7 +8,6 @@ import { TasksView } from "@/modules/tasks/TasksView";
 import { DeveloperToolboxView } from "@/modules/developer/DeveloperToolboxView";
 import { ClipboardView } from "@/modules/clipboard/ClipboardView";
 import { NotesView } from "@/modules/notes/NotesView";
-import { FilesView } from "@/modules/files/FilesView";
 import { TransfersView } from "@/modules/transfers/TransfersView";
 import { CreativeStudioView } from "@/modules/creative/CreativeStudioView";
 import { TranslateView } from "@/modules/translate/TranslateView";
@@ -35,8 +34,6 @@ function ModuleView() {
       return <ClipboardView />;
     case "notes":
       return <NotesView />;
-    case "files":
-      return <FilesView />;
     case "transfers":
       return <TransfersView />;
     case "creative":

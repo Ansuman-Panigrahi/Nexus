@@ -42,6 +42,7 @@ pub fn run() {
             commands::list_reminders,
             commands::create_reminder,
             commands::delete_reminder,
+            commands::get_local_ip,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

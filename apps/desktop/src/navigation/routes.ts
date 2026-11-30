@@ -5,7 +5,6 @@ export type NavRouteId =
   | "developer"
   | "clipboard"
   | "notes"
-  | "files"
   | "transfers"
   | "creative"
   | "translate"
@@ -25,7 +24,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "notes", label: "Notes", section: "core" },
   { id: "developer", label: "Developer Toolbox", section: "tools" },
   { id: "clipboard", label: "Clipboard", section: "tools" },
-  { id: "files", label: "Files", section: "tools" },
   { id: "transfers", label: "Transfers", section: "tools" },
   { id: "creative", label: "Creative Studio", section: "tools" },
   { id: "translate", label: "Translate", section: "tools" },

@@ -182,4 +182,11 @@ export const api = {
       items.filter((r) => r.id !== id)
     );
   },
+  async getLocalIp(): Promise<string> {
+    if (isTauri()) return invoke<string>("get_local_ip");
+    const host = window.location.hostname;
+    return host && host !== "localhost" && host !== "127.0.0.1"
+      ? host
+      : "your-pc-lan-ip";
+  },
 };
