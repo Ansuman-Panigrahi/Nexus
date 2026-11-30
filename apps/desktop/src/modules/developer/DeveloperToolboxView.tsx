@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Braces, Clock, KeyRound, Regex, Copy, Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Braces, Clock, KeyRound, Regex, Copy, Check, QrCode, Download } from "lucide-react";
+import QRCode from "qrcode";
 
-type ToolTab = "json" | "datetime" | "encoders" | "regex";
+type ToolTab = "json" | "datetime" | "encoders" | "regex" | "qr";
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -233,6 +234,47 @@ function RegexTool() {
   );
 }
 
+function QrTool() {
+  const [text, setText] = useState("https://nexus.local");
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (canvasRef.current && text.trim()) {
+      QRCode.toCanvas(canvasRef.current, text, { width: 220, margin: 2 }).catch(() => {});
+    }
+  }, [text]);
+
+  const downloadPng = () => {
+    if (!canvasRef.current) return;
+    const a = document.createElement("a");
+    a.href = canvasRef.current.toDataURL("image/png");
+    a.download = "nexus-qr.png";
+    a.click();
+  };
+
+  return (
+    <div className="max-w-xl space-y-4">
+      <input
+        type="text"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Enter URL or text to encode..."
+        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 focus:outline-none focus:border-indigo-500"
+      />
+      <div className="p-6 rounded-xl border border-zinc-800 bg-zinc-900/50 flex flex-col items-center gap-4">
+        <canvas ref={canvasRef} className="rounded-lg bg-white p-2" />
+        <button
+          onClick={downloadPng}
+          className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white inline-flex items-center gap-1.5"
+        >
+          <Download className="h-4 w-4" />
+          Download PNG
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function DeveloperToolboxView() {
   const [tab, setTab] = useState<ToolTab>("json");
 
@@ -241,6 +283,7 @@ export function DeveloperToolboxView() {
     { id: "datetime", label: "Date & Time", icon: Clock },
     { id: "encoders", label: "Encoders & Hash", icon: KeyRound },
     { id: "regex", label: "Regex Tester", icon: Regex },
+    { id: "qr", label: "QR Generator", icon: QrCode },
   ];
 
   return (
@@ -270,6 +313,7 @@ export function DeveloperToolboxView() {
       {tab === "datetime" && <DateTimeTool />}
       {tab === "encoders" && <EncodersTool />}
       {tab === "regex" && <RegexTool />}
+      {tab === "qr" && <QrTool />}
     </div>
   );
 }

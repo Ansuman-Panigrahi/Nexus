@@ -1,16 +1,34 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Clock, CheckSquare, Bell, Bookmark as BookmarkIcon, ArrowRight } from "lucide-react";
+import { Clock, CheckSquare, Bell, Bookmark as BookmarkIcon, ArrowRight, CloudSun } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAppStore } from "@/stores/useAppStore";
 
 export function DashboardView() {
   const setActiveRoute = useAppStore((s) => s.setActiveRoute);
   const [now, setNow] = useState(() => new Date());
+  const [weather, setWeather] = useState<{ temp: string; label: string }>({
+    temp: "--°C",
+    label: "Offline / Local mode",
+  });
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    fetch("https://api.open-meteo.com/v1/forecast?latitude=20.2961&longitude=85.8245&current_weather=true")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.current_weather?.temperature !== undefined) {
+          setWeather({
+            temp: `${Math.round(d.current_weather.temperature)}°C`,
+            label: `Wind ${d.current_weather.windspeed} km/h`,
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const { data: tasks = [] } = useQuery({
@@ -34,7 +52,18 @@ export function DashboardView() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Weather Widget */}
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5 flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-zinc-400 text-xs font-medium uppercase tracking-wider">
+            <CloudSun className="h-4 w-4 text-sky-400" />
+            <span>Weather</span>
+          </div>
+          <div className="mt-3">
+            <div className="text-3xl font-semibold text-zinc-100">{weather.temp}</div>
+            <div className="text-xs text-zinc-400 mt-1">{weather.label}</div>
+          </div>
+        </div>
         {/* Clock Widget */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5 flex flex-col justify-between">
           <div className="flex items-center gap-2 text-zinc-400 text-xs font-medium uppercase tracking-wider">

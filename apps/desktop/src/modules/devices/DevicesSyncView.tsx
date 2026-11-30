@@ -1,11 +1,23 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Laptop, Smartphone, RefreshCw, QrCode, ShieldCheck } from "lucide-react";
+import QRCode from "qrcode";
 
 export function DevicesSyncView() {
   const [serverRunning, setServerRunning] = useState(true);
   const [pairingCode, setPairingCode] = useState(() =>
     Math.floor(100000 + Math.random() * 900000).toString()
   );
+  const qrRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (qrRef.current) {
+      QRCode.toCanvas(
+        qrRef.current,
+        JSON.stringify({ app: "nexus", pin: pairingCode, port: 8765 }),
+        { width: 120, margin: 1 }
+      ).catch(() => {});
+    }
+  }, [pairingCode]);
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -45,21 +57,22 @@ export function DevicesSyncView() {
             <QrCode className="h-4 w-4 text-indigo-400" />
             <span>Pair Android Companion</span>
           </div>
-          <div className="flex items-center justify-between p-3 rounded-lg bg-zinc-950 border border-zinc-800">
+          <div className="flex items-center justify-between p-3 rounded-lg bg-zinc-950 border border-zinc-800 gap-3">
             <div>
               <div className="text-[11px] text-zinc-500 uppercase">One-Time Pairing PIN</div>
               <div className="text-2xl font-mono tracking-widest text-indigo-400 mt-0.5">
                 {pairingCode}
               </div>
+              <button
+                onClick={() =>
+                  setPairingCode(Math.floor(100000 + Math.random() * 900000).toString())
+                }
+                className="mt-2 px-3 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200"
+              >
+                Regenerate
+              </button>
             </div>
-            <button
-              onClick={() =>
-                setPairingCode(Math.floor(100000 + Math.random() * 900000).toString())
-              }
-              className="px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200"
-            >
-              Regenerate
-            </button>
+            <canvas ref={qrRef} className="rounded bg-white p-1 shrink-0" />
           </div>
           <div className="flex items-center gap-2 text-xs text-zinc-500">
             <ShieldCheck className="h-4 w-4 text-emerald-400" />

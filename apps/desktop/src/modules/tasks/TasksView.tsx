@@ -86,8 +86,9 @@ export function TasksView() {
           <input
             type="date"
             value={dueDate}
+            onClick={(e) => (e.currentTarget as HTMLInputElement).showPicker?.()}
             onChange={(e) => setDueDate(e.target.value)}
-            className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-indigo-500"
+            className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
           />
           <button
             type="submit"
@@ -172,9 +173,34 @@ export function TasksView() {
             <input
               type="datetime-local"
               value={remTime}
+              onClick={(e) => (e.currentTarget as HTMLInputElement).showPicker?.()}
               onChange={(e) => setRemTime(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
             />
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const d = new Date(Date.now() + 3600_000);
+                  setRemTime(new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+                }}
+                className="flex-1 py-1 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[11px] text-zinc-300"
+              >
+                +1 Hour
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + 1);
+                  d.setHours(9, 0, 0, 0);
+                  setRemTime(new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+                }}
+                className="flex-1 py-1 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[11px] text-zinc-300"
+              >
+                Tomorrow 9 AM
+              </button>
+            </div>
             <button
               type="submit"
               className="w-full py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-sm font-medium text-zinc-100"

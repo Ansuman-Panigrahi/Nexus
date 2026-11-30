@@ -15,6 +15,7 @@ import { TranslateView } from "@/modules/translate/TranslateView";
 import { DevicesSyncView } from "@/modules/devices/DevicesSyncView";
 import { SettingsView } from "@/modules/settings/SettingsView";
 import { CommandPalette } from "@/command-palette/CommandPalette";
+import { useReminderWatcher } from "@/hooks/useReminderWatcher";
 
 const queryClient = new QueryClient();
 
@@ -49,6 +50,35 @@ function ModuleView() {
   }
 }
 
+function AppShell() {
+  const { activeAlert, dismissAlert } = useReminderWatcher();
+
+  return (
+    <>
+      <DesktopShell>
+        <ModuleView />
+      </DesktopShell>
+      <CommandPalette />
+      {activeAlert && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-amber-500/40 bg-zinc-900 p-4 shadow-2xl">
+          <div className="text-xs font-semibold text-amber-400 uppercase tracking-wider">
+            Reminder Due
+          </div>
+          <div className="text-sm font-medium text-zinc-100 mt-1">
+            {activeAlert.title}
+          </div>
+          <button
+            onClick={dismissAlert}
+            className="mt-3 px-3 py-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-xs text-amber-300"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function App() {
   const { commandPaletteOpen, setCommandPaletteOpen } = useAppStore();
 
@@ -65,10 +95,7 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <DesktopShell>
-        <ModuleView />
-      </DesktopShell>
-      <CommandPalette />
+      <AppShell />
     </QueryClientProvider>
   );
 }

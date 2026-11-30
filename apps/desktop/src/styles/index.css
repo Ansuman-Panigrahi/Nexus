@@ -2,6 +2,7 @@
 
 @layer base {
   :root {
+    color-scheme: dark;
     --nexus-bg: #09090b;
     --nexus-surface: #18181b;
     --nexus-border: #27272a;
