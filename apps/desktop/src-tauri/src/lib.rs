@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod database;
+pub mod sync_server;
 
 use database::{init_db, DbState};
 use std::sync::Mutex;
@@ -27,6 +28,7 @@ pub fn run() {
             app.manage(DbState {
                 conn: Mutex::new(conn),
             });
+            sync_server::spawn_lan_server();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

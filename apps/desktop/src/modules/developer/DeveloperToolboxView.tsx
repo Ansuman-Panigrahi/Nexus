@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Braces, Clock, KeyRound, Regex, Copy, Check, QrCode, Download } from "lucide-react";
+import { Braces, Clock, KeyRound, Regex, Copy, Check, QrCode, Download, DollarSign, Ruler, Percent } from "lucide-react";
 import QRCode from "qrcode";
 
-type ToolTab = "json" | "datetime" | "encoders" | "regex" | "qr";
+type ToolTab = "json" | "datetime" | "encoders" | "regex" | "qr" | "currency" | "units" | "percent";
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -100,6 +100,23 @@ function DateTimeTool() {
           <div><span className="text-zinc-400">UTC:</span> <span className="font-mono text-zinc-100">{dateObj.toUTCString()}</span></div>
           <div><span className="text-zinc-400">ISO 8601:</span> <span className="font-mono text-zinc-100">{dateObj.toISOString()}</span></div>
           <div><span className="text-zinc-400">Local:</span> <span className="font-mono text-zinc-100">{dateObj.toLocaleString()}</span></div>
+          <div className="pt-2 mt-2 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+            {[
+              { label: "IST (India)", tz: "Asia/Kolkata" },
+              { label: "JST (Tokyo)", tz: "Asia/Tokyo" },
+              { label: "EST (New York)", tz: "America/New_York" },
+              { label: "PST (Los Angeles)", tz: "America/Los_Angeles" },
+              { label: "GMT (London)", tz: "Europe/London" },
+              { label: "SGT (Singapore)", tz: "Asia/Singapore" },
+            ].map((z) => (
+              <div key={z.tz} className="flex justify-between bg-zinc-950/70 px-2.5 py-1.5 rounded">
+                <span className="text-zinc-400">{z.label}</span>
+                <span className="font-mono text-zinc-200">
+                  {dateObj.toLocaleString("en-US", { timeZone: z.tz, hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" })}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <div className="text-xs text-red-400">Invalid timestamp</div>
@@ -275,6 +292,154 @@ function QrTool() {
   );
 }
 
+function CurrencyTool() {
+  const [amount, setAmount] = useState("100");
+  const [from, setFrom] = useState("USD");
+  const [to, setTo] = useState("INR");
+  const [rates, setRates] = useState<Record<string, number>>({
+    USD: 1,
+    INR: 84.5,
+    EUR: 0.92,
+    GBP: 0.79,
+    JPY: 154.0,
+    AUD: 1.53,
+    CAD: 1.39,
+    SGD: 1.34,
+  });
+
+  useEffect(() => {
+    fetch("https://open.er-api.com/v6/latest/USD")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.rates) setRates(d.rates);
+      })
+      .catch(() => {});
+  }, []);
+
+  const val = Number(amount) || 0;
+  const converted = (val / (rates[from] || 1)) * (rates[to] || 1);
+  const currencies = ["USD", "INR", "EUR", "GBP", "JPY", "AUD", "CAD", "SGD"];
+
+  return (
+    <div className="max-w-xl space-y-4">
+      <div className="grid grid-cols-3 gap-3">
+        <input
+          type="number"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100"
+        />
+        <select value={from} onChange={(e) => setFrom(e.target.value)} className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-200">
+          {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select value={to} onChange={(e) => setTo(e.target.value)} className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-200">
+          {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+      <div className="p-4 rounded-xl border border-zinc-800 bg-zinc-900/50">
+        <div className="text-xs text-zinc-400">Converted Amount</div>
+        <div className="text-2xl font-semibold text-emerald-400 mt-1">
+          {converted.toFixed(2)} {to}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function UnitsTool() {
+  const [val, setVal] = useState("1");
+  const [category, setCategory] = useState<"length" | "weight" | "data">("length");
+  const [from, setFrom] = useState("km");
+  const [to, setTo] = useState("mi");
+
+  const factors: Record<string, Record<string, number>> = {
+    length: { m: 1, km: 1000, cm: 0.01, mi: 1609.344, ft: 0.3048, in: 0.0254 },
+    weight: { kg: 1, g: 0.001, lb: 0.453592, oz: 0.0283495 },
+    data: { B: 1, KB: 1024, MB: 1048576, GB: 1073741824, TB: 1099511627776 },
+  };
+
+  const units = Object.keys(factors[category]);
+  const num = Number(val) || 0;
+  const result = (num * (factors[category][from] ?? 1)) / (factors[category][to] ?? 1);
+
+  return (
+    <div className="max-w-xl space-y-4">
+      <div className="flex gap-2">
+        {(["length", "weight", "data"] as const).map((cat) => (
+          <button
+            key={cat}
+            onClick={() => {
+              setCategory(cat);
+              const u = Object.keys(factors[cat]);
+              setFrom(u[0]);
+              setTo(u[1]);
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs capitalize ${
+              category === cat ? "bg-indigo-600 text-white" : "bg-zinc-900 text-zinc-400"
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <input
+          type="number"
+          value={val}
+          onChange={(e) => setVal(e.target.value)}
+          className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100"
+        />
+        <select value={from} onChange={(e) => setFrom(e.target.value)} className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-200">
+          {units.map((u) => <option key={u} value={u}>{u}</option>)}
+        </select>
+        <select value={to} onChange={(e) => setTo(e.target.value)} className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-200">
+          {units.map((u) => <option key={u} value={u}>{u}</option>)}
+        </select>
+      </div>
+      <div className="p-4 rounded-xl border border-zinc-800 bg-zinc-900/50">
+        <div className="text-xs text-zinc-400">Result</div>
+        <div className="text-2xl font-semibold text-indigo-400 mt-1">
+          {Number.isInteger(result) ? result : result.toFixed(4)} {to}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PercentTool() {
+  const [p, setP] = useState("15");
+  const [ofVal, setOfVal] = useState("200");
+  const [xVal, setXVal] = useState("50");
+  const [yVal, setYVal] = useState("200");
+
+  return (
+    <div className="max-w-xl space-y-4">
+      <div className="p-4 rounded-xl border border-zinc-800 bg-zinc-900/50 space-y-2">
+        <div className="text-xs text-zinc-400">What is X% of Y?</div>
+        <div className="flex items-center gap-2">
+          <input type="number" value={p} onChange={(e) => setP(e.target.value)} className="w-24 px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-sm text-zinc-100" />
+          <span className="text-xs text-zinc-400">% of</span>
+          <input type="number" value={ofVal} onChange={(e) => setOfVal(e.target.value)} className="w-28 px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-sm text-zinc-100" />
+          <span className="text-sm font-semibold text-emerald-400 ml-auto">
+            = {((Number(p) / 100) * Number(ofVal)).toFixed(2)}
+          </span>
+        </div>
+      </div>
+      <div className="p-4 rounded-xl border border-zinc-800 bg-zinc-900/50 space-y-2">
+        <div className="text-xs text-zinc-400">X is what % of Y?</div>
+        <div className="flex items-center gap-2">
+          <input type="number" value={xVal} onChange={(e) => setXVal(e.target.value)} className="w-24 px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-sm text-zinc-100" />
+          <span className="text-xs text-zinc-400">of</span>
+          <input type="number" value={yVal} onChange={(e) => setYVal(e.target.value)} className="w-28 px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-sm text-zinc-100" />
+          <span className="text-sm font-semibold text-indigo-400 ml-auto">
+            = {Number(yVal) ? ((Number(xVal) / Number(yVal)) * 100).toFixed(2) : "0"}%
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function DeveloperToolboxView() {
   const [tab, setTab] = useState<ToolTab>("json");
 
@@ -284,6 +449,9 @@ export function DeveloperToolboxView() {
     { id: "encoders", label: "Encoders & Hash", icon: KeyRound },
     { id: "regex", label: "Regex Tester", icon: Regex },
     { id: "qr", label: "QR Generator", icon: QrCode },
+    { id: "currency", label: "Currency", icon: DollarSign },
+    { id: "units", label: "Unit Converter", icon: Ruler },
+    { id: "percent", label: "Percentage", icon: Percent },
   ];
 
   return (
@@ -314,6 +482,9 @@ export function DeveloperToolboxView() {
       {tab === "encoders" && <EncodersTool />}
       {tab === "regex" && <RegexTool />}
       {tab === "qr" && <QrTool />}
+      {tab === "currency" && <CurrencyTool />}
+      {tab === "units" && <UnitsTool />}
+      {tab === "percent" && <PercentTool />}
     </div>
   );
 }

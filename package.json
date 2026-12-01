@@ -6,7 +6,8 @@
   ],
   "scripts": {
     "dev:desktop": "npm --workspace=apps/desktop run tauri:dev",
-    "build:desktop": "npm --workspace=apps/desktop run tauri:build",
+    "build:desktop": "powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1",
+    "build:android": "powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1",
     "test:desktop": "npm --workspace=apps/desktop run test"
   }
 }

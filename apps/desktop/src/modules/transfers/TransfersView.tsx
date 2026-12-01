@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Upload, ArrowLeftRight, CheckCircle2, QrCode, X } from "lucide-react";
+import { Upload, ArrowLeftRight, CheckCircle2, QrCode, X, Send, MessageSquare, Copy } from "lucide-react";
 import QRCode from "qrcode";
 import { api } from "@/lib/api";
+
+interface LanMessage {
+  id: string;
+  text: string;
+  sender: "desktop" | "android";
+  sentAt: string;
+}
 
 interface TransferJob {
   id: string;
@@ -16,7 +23,46 @@ export function TransfersView() {
   const [jobs, setJobs] = useState<TransferJob[]>([]);
   const [qrJob, setQrJob] = useState<TransferJob | null>(null);
   const [lanIp, setLanIp] = useState("");
+  const [msgInput, setMsgInput] = useState("");
+  const [messages, setMessages] = useState<LanMessage[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("nexus_lan_messages") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    localStorage.setItem("nexus_lan_messages", JSON.stringify(messages));
+  }, [messages]);
+
+  const sendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msgInput.trim()) return;
+    const msg: LanMessage = {
+      id: crypto.randomUUID(),
+      text: msgInput.trim(),
+      sender: "desktop",
+      sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    setMessages([msg, ...messages]);
+    setMsgInput("");
+    try {
+      await fetch("http://localhost:8765/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: msg.id,
+          text: msg.text,
+          sender: msg.sender,
+          sent_at: msg.sentAt,
+        }),
+      });
+    } catch {
+      // ignore in web-only preview
+    }
+  };
 
   useEffect(() => {
     api.getLocalIp().then((ip) => setLanIp(ip));
@@ -29,19 +75,34 @@ export function TransfersView() {
     }
   }, [qrJob, lanIp]);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    const newJobs: TransferJob[] = files.map((f) => {
-      const id = crypto.randomUUID();
-      return {
+    const newJobs: TransferJob[] = [];
+    for (const f of files) {
+      let id = crypto.randomUUID().slice(0, 8);
+      let status: "queued" | "completed" = "queued";
+      try {
+        const res = await fetch(
+          `http://localhost:8765/files/upload?name=${encodeURIComponent(f.name)}&sender=desktop`,
+          { method: "POST", body: await f.arrayBuffer() }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          id = data.id;
+          status = "completed";
+        }
+      } catch {
+        // fallback to local queue in web preview
+      }
+      newJobs.push({
         id,
         fileName: f.name,
         sizeBytes: f.size,
         direction: "send",
-        status: "queued",
-        shareUrl: `http://localhost:8765/share/${id.slice(0, 8)}/${encodeURIComponent(f.name)}`,
-      };
-    });
+        status,
+        shareUrl: `http://${lanIp || "localhost"}:8765/share/${id}/${encodeURIComponent(f.name)}`,
+      });
+    }
     setJobs([...newJobs, ...jobs]);
   };
 
@@ -108,6 +169,54 @@ export function TransfersView() {
               </div>
             </div>
           ))
+        )}
+      </div>
+
+      {/* LAN Quick Messages */}
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5 space-y-4">
+        <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+          <MessageSquare className="h-4 w-4 text-indigo-400" />
+          <span>LAN Quick Messages (Desktop ↔ Android)</span>
+        </div>
+        <form onSubmit={sendMessage} className="flex gap-2">
+          <input
+            type="text"
+            value={msgInput}
+            onChange={(e) => setMsgInput(e.target.value)}
+            placeholder="Send a text message or link to your Android device..."
+            className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 focus:outline-none focus:border-indigo-500"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white inline-flex items-center gap-1.5"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Send
+          </button>
+        </form>
+        {messages.length > 0 && (
+          <div className="space-y-2 max-h-52 overflow-y-auto">
+            {messages.map((m) => (
+              <div
+                key={m.id}
+                className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-zinc-950/70 border border-zinc-800/80"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm text-zinc-100 break-words">{m.text}</div>
+                  <div className="text-[10px] text-zinc-500 mt-0.5">
+                    {m.sender.toUpperCase()} • {m.sentAt}
+                  </div>
+                </div>
+                <button
+                  onClick={() => navigator.clipboard.writeText(m.text)}
+                  className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 shrink-0"
+                  title="Copy message"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 
