@@ -14,10 +14,29 @@ use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LanMessage {
+    #[serde(default = "new_id")]
     pub id: String,
     pub text: String,
     pub sender: String,
+    #[serde(default = "now_str")]
     pub sent_at: String,
+    #[serde(default = "now_ms")]
+    pub created_at_ms: u64,
+}
+
+fn new_id() -> String {
+    Uuid::new_v4().to_string()
+}
+
+fn now_str() -> String {
+    chrono::Local::now().format("%H:%M").to_string()
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -32,6 +51,7 @@ pub struct SharedFile {
 pub struct SyncState {
     pub messages: Arc<Mutex<Vec<LanMessage>>>,
     pub files: Arc<Mutex<Vec<SharedFile>>>,
+    pub paired_devices: Arc<Mutex<Vec<String>>>,
     pub pairing_pin: Arc<Mutex<String>>,
     pub storage_dir: PathBuf,
 }
@@ -64,14 +84,16 @@ async fn pair_device(
 ) -> (StatusCode, Json<PairResponse>) {
     let pin = state.pairing_pin.lock().unwrap().clone();
     if payload.pin == pin {
+        let name = payload.device_name.unwrap_or_else(|| "Android".to_string());
+        let mut devs = state.paired_devices.lock().unwrap();
+        if !devs.contains(&name) {
+            devs.push(name.clone());
+        }
         (
             StatusCode::OK,
             Json(PairResponse {
                 paired: true,
-                message: format!(
-                    "Paired {}",
-                    payload.device_name.unwrap_or_else(|| "Android".to_string())
-                ),
+                message: format!("Paired {}", name),
             }),
         )
     } else {
@@ -86,15 +108,22 @@ async fn pair_device(
 }
 
 async fn list_messages(State(state): State<SyncState>) -> Json<Vec<LanMessage>> {
-    let msgs = state.messages.lock().unwrap().clone();
-    Json(msgs)
+    let cutoff = now_ms().saturating_sub(5 * 60 * 1000);
+    let mut msgs = state.messages.lock().unwrap();
+    msgs.retain(|m| m.created_at_ms >= cutoff);
+    Json(msgs.clone())
 }
 
 async fn post_message(
     State(state): State<SyncState>,
-    Json(msg): Json<LanMessage>,
+    Json(mut msg): Json<LanMessage>,
 ) -> Json<LanMessage> {
+    if msg.created_at_ms == 0 {
+        msg.created_at_ms = now_ms();
+    }
+    let cutoff = now_ms().saturating_sub(5 * 60 * 1000);
     let mut msgs = state.messages.lock().unwrap();
+    msgs.retain(|m| m.created_at_ms >= cutoff);
     msgs.insert(0, msg.clone());
     Json(msg)
 }
@@ -157,6 +186,11 @@ async fn download_file(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
+async fn list_devices(State(state): State<SyncState>) -> Json<Vec<String>> {
+    let devs = state.paired_devices.lock().unwrap().clone();
+    Json(devs)
+}
+
 pub fn spawn_lan_server() {
     let storage_dir = std::env::temp_dir().join("nexus_lan_shared");
     let _ = std::fs::create_dir_all(&storage_dir);
@@ -164,6 +198,7 @@ pub fn spawn_lan_server() {
     let state = SyncState {
         messages: Arc::new(Mutex::new(Vec::new())),
         files: Arc::new(Mutex::new(Vec::new())),
+        paired_devices: Arc::new(Mutex::new(Vec::new())),
         pairing_pin: Arc::new(Mutex::new("123456".to_string())),
         storage_dir,
     };
@@ -171,6 +206,7 @@ pub fn spawn_lan_server() {
     let app = Router::new()
         .route("/health", get(health))
         .route("/pair", post(pair_device))
+        .route("/devices", get(list_devices))
         .route("/messages", get(list_messages).post(post_message))
         .route("/files", get(list_files))
         .route("/files/upload", post(upload_file))

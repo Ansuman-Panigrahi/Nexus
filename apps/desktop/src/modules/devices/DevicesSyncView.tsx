@@ -4,10 +4,25 @@ import QRCode from "qrcode";
 
 export function DevicesSyncView() {
   const [serverRunning, setServerRunning] = useState(true);
-  const [pairingCode, setPairingCode] = useState(() =>
-    Math.floor(100000 + Math.random() * 900000).toString()
-  );
+  const [pairingCode, setPairingCode] = useState("123456");
+  const [pairedDevices, setPairedDevices] = useState<string[]>([]);
   const qrRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const fetchDevices = async () => {
+      try {
+        const res = await fetch("http://localhost:8765/devices");
+        if (res.ok) {
+          setPairedDevices(await res.json());
+        }
+      } catch {
+        // ignore in web-only preview
+      }
+    };
+    fetchDevices();
+    const timer = setInterval(fetchDevices, 3000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (qrRef.current) {
@@ -84,10 +99,26 @@ export function DevicesSyncView() {
       {/* Paired Devices */}
       <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
         <h3 className="text-sm font-semibold text-zinc-200 mb-3">Paired Devices</h3>
-        <div className="flex items-center gap-3 text-sm text-zinc-500 py-4">
-          <Smartphone className="h-5 w-5 text-zinc-600" />
-          <span>No Android devices paired yet. Pair your phone once the Android companion is built.</span>
-        </div>
+        {pairedDevices.length === 0 ? (
+          <div className="flex items-center gap-3 text-sm text-zinc-500 py-4">
+            <Smartphone className="h-5 w-5 text-zinc-600" />
+            <span>No Android devices paired yet. Enter PIN 123456 on Android to pair.</span>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {pairedDevices.map((dev) => (
+              <div key={dev} className="flex items-center justify-between p-3 rounded-lg bg-zinc-950/70 border border-zinc-800">
+                <div className="flex items-center gap-2.5">
+                  <Smartphone className="h-4 w-4 text-emerald-400" />
+                  <span className="text-sm font-medium text-zinc-100">{dev}</span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs">
+                  Connected
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

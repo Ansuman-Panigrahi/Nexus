@@ -12,7 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import java.net.Inet4Address
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.Socket
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -170,6 +177,32 @@ fun rememberNexusAppState(): NexusAppState {
 }
 
 object NexusNetworkClient {
+    suspend fun discoverPcIp(): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val localIp = NetworkInterface.getNetworkInterfaces().toList()
+                .flatMap { it.inetAddresses.toList() }
+                .firstOrNull { !it.isLoopbackAddress && it is Inet4Address && it.isSiteLocalAddress }
+                ?.hostAddress ?: error("No local Wi-Fi IP found")
+            val prefix = localIp.substringBeforeLast('.') + "."
+            val found = coroutineScope {
+                (1..254).map { host ->
+                    async {
+                        val candidate = "$prefix$host"
+                        try {
+                            Socket().use { s ->
+                                s.connect(InetSocketAddress(candidate, 8765), 250)
+                            }
+                            candidate
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }.awaitAll().firstOrNull { it != null }
+            }
+            found ?: error("No Nexus Desktop found on $prefix*")
+        }
+    }
+
     suspend fun pairWithPc(pcIp: String, pin: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanIp = pcIp.trim()

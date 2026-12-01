@@ -26,6 +26,18 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Android / Gradle
+.gradle/
+.kotlin/
+apps/android/.gradle/
+apps/android/.kotlin/
+apps/android/**/build/
+apps/android/local.properties
+*.apk
+*.aab
+*.ap_
+captures/
+
 # Local data
 *.db
 *.sqlite

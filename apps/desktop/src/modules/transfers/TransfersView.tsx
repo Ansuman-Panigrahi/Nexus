@@ -37,6 +37,35 @@ export function TransfersView() {
     localStorage.setItem("nexus_lan_messages", JSON.stringify(messages));
   }, [messages]);
 
+  useEffect(() => {
+    const syncFromLan = async () => {
+      try {
+        const res = await fetch("http://localhost:8765/messages");
+        if (res.ok) {
+          const data = (await res.json()) as Array<{
+            id: string;
+            text: string;
+            sender: "desktop" | "android";
+            sent_at: string;
+          }>;
+          setMessages(
+            data.map((m) => ({
+              id: m.id,
+              text: m.text,
+              sender: m.sender,
+              sentAt: m.sent_at,
+            }))
+          );
+        }
+      } catch {
+        // ignore in web-only preview
+      }
+    };
+    syncFromLan();
+    const timer = setInterval(syncFromLan, 3000);
+    return () => clearInterval(timer);
+  }, []);
+
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!msgInput.trim()) return;
